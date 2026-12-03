@@ -39,8 +39,6 @@ python edit.py Infinity --method savaredit --repo backbones/Infinity --weights w
 python edit.py HART --method varin --repo backbones/HART --weights weights/HART --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/hart-varin.png
 ```
 
-For MLN, use the [authors’ official repository](https://github.com/AmirMaEl/MLN).
-
 ## Prepare a backbone
 
 Use a fresh checkout and install its official inference environment, including its CUDA extensions. Use Python 3.10 or later and a CUDA GPU supporting the selected backbone's precision. Install the overlay into that checkout. Keep Infinity and VAREdit in separate checkouts because both use the Python package name `infinity`.
