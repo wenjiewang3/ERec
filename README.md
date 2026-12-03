@@ -1,8 +1,8 @@
-# ERec: Editing by Reconstruction
+# ERec
+
+This repository contains the official code for **Reconstruction-Guided Sampling for Background-Preserving Visual Autoregressive Image Editing**.
 
 Single-image inference for reconstruction-guided editing with **EditAR, VAREdit, Infinity, HART, and Switti**. Each named directory contains the ERec-specific code and the model files it modifies. The remaining architecture and CUDA dependencies come from the corresponding public backbone. Each run writes one RGB PNG.
-
-The adapter defaults below are single-image inference settings. To reproduce a paper result, use the configuration reported for that experiment.
 
 ## Prepare a backbone
 
@@ -51,7 +51,7 @@ Use the destination names in the table above. For encoder and Hugging Face model
 - **HART** — [generator, EMA and tokenizer](https://huggingface.co/mit-han-lab/hart-0.7b-1024px), [text encoder](https://huggingface.co/mit-han-lab/Qwen2-VL-1.5B-Instruct).
 - **Switti** — [generator](https://huggingface.co/yresearch/Switti), [VAE](https://huggingface.co/yresearch/VQVAE-Switti), [CLIP-L](https://huggingface.co/openai/clip-vit-large-patch14), [CLIP-bigG](https://huggingface.co/laion/CLIP-ViT-bigG-14-laion2B-39B-b160k).
 
-## Inputs and settings
+## Run EditAR
 
 **Instruction-based editors** take the source image and an editing instruction. For example, after preparing EditAR:
 
@@ -59,18 +59,6 @@ Use the destination names in the table above. For encoder and Hugging Face model
 python edit.py EditAR --repo backbones/EditAR --weights weights/EditAR \
   --image source.png --instruction "Change the bicycle from black to red." --output edited.png
 ```
-
-**Infinity, HART and Switti** take a source caption and a target caption, as in the first example. Captions describe the scenes before and after the edit. All five methods accept an optional integer `--seed`. The input is converted to RGB and center-cropped to a square. The PNG is saved at the adapter's output resolution. No input mask or dataset manifest is needed.
-
-| Method | Input | Default seed | Settings in the single-image adapter |
-|---|---|---:|---|
-| EditAR | 512 px | 83 | GPT-XL, coupled sampling, top-k 2048, CFG 3, JS threshold 0.7, refinement kernel 5 |
-| VAREdit | 512 px | 42 | 8B model, CFG 3, temperature 0.01, online threshold 0.10, final threshold 1.5, kernel 5, pixel-aligned output |
-| Infinity | 1024 px | 42 | 2B model, coupled sampling, three anchored scales, online threshold 0, final threshold 4.25 |
-| HART | 1024 px | 42 | 0.7B EMA, CFG 4.5, six anchored scales, coupled sampling, online threshold 0.10, final threshold 1.0 |
-| Switti | 512 px | 42 | CFG 6, four anchored scales, independent sampling, online threshold 0.55, final threshold 4.8 |
-
-These are concrete inference configurations. Benchmark sweeps and dataset-specific comparison settings are outside this package. To inspect or change a setting, start at the corresponding `adapter.py`.
 
 ## Where to read the algorithm
 
