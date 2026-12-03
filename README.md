@@ -4,26 +4,42 @@ This repository contains the official code for **Reconstruction-Guided Sampling 
 
 Single-image inference for reconstruction-guided editing with **EditAR, VAREdit, Infinity, HART, and Switti**. Each named directory contains the ERec-specific code and the model files it modifies. The remaining architecture and CUDA dependencies come from the corresponding public backbone. Each run writes one RGB PNG.
 
-## Single-image inference with ERec
+## Single-image inference
 
-To add ERec, [copy the ERec adapter and modified model files into the selected backbone checkout](#prepare-a-backbone) and download its checkpoints. The top-level `edit.py` always runs ERec: its first argument selects the backbone, and `--repo` points to the checkout containing the installed adapter. Activate its CUDA environment and run the matching example from the ERec repository root. Replace `source.png` with the path to your image. Both examples save the edited image to `edited.png`.
+[Prepare the backbone](#prepare-a-backbone), download its weights, and activate its CUDA environment. Run the command for that backbone from this repository root. The positional argument selects the backbone and `--method` selects the editing algorithm. Existing commands that omit `--method` run ERec.
 
-**EditAR and VAREdit** take an editing instruction. Run **EditAR + ERec**:
-
-```sh
-python edit.py EditAR --repo backbones/EditAR --weights weights/EditAR \
-  --image source.png --instruction "Change the bicycle from black to red." --output edited.png
-```
-
-**Infinity, HART and Switti** take captions describing the source and desired output. Run **Infinity + ERec**:
+Set the input image and the text for your edit:
 
 ```sh
-python edit.py Infinity --repo backbones/Infinity --weights weights/Infinity \
-  --image source.png --source-prompt "a black bicycle against a wall" \
-  --target-prompt "a red bicycle against a wall" --output edited.png
+image=source.png
+instruction="Change the bicycle from black to red."
+source="a black bicycle against a wall"
+target="a red bicycle against a wall"
 ```
 
-For another backbone in the same group, change the method name and point `--repo` and `--weights` to its prepared checkout and checkpoint directory.
+### ERec
+
+```sh
+python edit.py EditAR --method erec --repo backbones/EditAR --weights weights/EditAR --image "$image" --instruction "$instruction" --output outputs/editar-erec.png
+python edit.py VAREdit --method erec --repo backbones/VAREdit --weights weights/VAREdit --image "$image" --instruction "$instruction" --output outputs/varedit-erec.png
+python edit.py Infinity --method erec --repo backbones/Infinity --weights weights/Infinity --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/infinity-erec.png
+python edit.py HART --method erec --repo backbones/HART --weights weights/HART --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/hart-erec.png
+python edit.py Switti --method erec --repo backbones/Switti --weights weights/Switti --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/switti-erec.png
+```
+
+### Comparison baselines
+
+EditAR and VAREdit run their native editing algorithms through our single-image adapters. AREdit and SAVAREdit use our implementations on Infinity; VARIN uses our implementation on HART. The AREdit command runs the core token-reuse method. For SAVAREdit, install `scikit-image` and place the [CLIP ViT-L/14 snapshot](https://huggingface.co/openai/clip-vit-large-patch14) in `weights/Infinity/clip-vit-large-patch14/` for the per-image optimization reward.
+
+```sh
+python edit.py EditAR --method editar --repo backbones/EditAR --weights weights/EditAR --image "$image" --instruction "$instruction" --output outputs/editar-editar.png
+python edit.py VAREdit --method varedit --repo backbones/VAREdit --weights weights/VAREdit --image "$image" --instruction "$instruction" --output outputs/varedit-varedit.png
+python edit.py Infinity --method aredit --repo backbones/Infinity --weights weights/Infinity --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/infinity-aredit.png
+python edit.py Infinity --method savaredit --repo backbones/Infinity --weights weights/Infinity --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/infinity-savaredit.png
+python edit.py HART --method varin --repo backbones/HART --weights weights/HART --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/hart-varin.png
+```
+
+For MLN, use the [authors’ official repository](https://github.com/AmirMaEl/MLN).
 
 ## Prepare a backbone
 

@@ -38,14 +38,24 @@ def edit(weights, tensor, case, seed):
         h_div_w_templates,
     )
 
+    if case["method"] == "varedit":
+        from tools import run_infinity as runtime
+    else:
+        runtime = original
     a = modelargs(weights)
-    tokenizer, encoder = original.load_tokenizer(a.text_encoder_ckpt)
-    vae = original.load_visual_tokenizer(a)
-    model = original.load_transformer(vae, a)
+    tokenizer, encoder = runtime.load_tokenizer(a.text_encoder_ckpt)
+    vae = runtime.load_visual_tokenizer(a)
+    model = runtime.load_transformer(vae, a)
     template = h_div_w_templates[np.argmin(abs(h_div_w_templates - 1))]
     schedule = [
         (1, h, w) for _, h, w in dynamic_resolution_h_w[template][a.pn]["scales"]
     ]
+    if case["method"] == "varedit":
+        image = runtime.gen_one_img(model, vae, tokenizer, encoder, case["instruction"], tensor,
+                                    cfg_list=4.0, tau_list=0.5, scale_schedule=schedule,
+                                    cfg_insertion_layer=[0], vae_type=14, g_seed=seed, gt_leak=0,
+                                    sampling_per_bits=1, apply_spatial_patchify=1)
+        return Image.fromarray(image.flip(-1).cpu().numpy())
     values = original.gen_one_img_with_recon(
         model,
         vae,

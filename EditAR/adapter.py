@@ -108,6 +108,12 @@ def edit(weights, tensor, case, seed):
         input_ids=text["input_ids"].cuda(), attention_mask=text["attention_mask"].cuda()
     )["last_hidden_state"].detach()
     mode = torch.ones(1, device="cuda", dtype=torch.long)
+    if case["method"] == "editar":
+        from autoregressive.models.generate_edit import generate
+
+        ids = generate(gpt, emb, tokens, mode, 1024, cfg_scale=3.0, top_k=2048)
+        image = vq.decode_code(ids, [1, 8, 32, 32])
+        return ToPILImage()(((image[0].float().cpu() + 1) / 2).clamp(0, 1))
     text = t5.tokenizer(
         a.recon_prompt,
         max_length=120,

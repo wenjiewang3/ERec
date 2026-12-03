@@ -46,6 +46,23 @@ def edit(weights, tensor, case, seed):
     schedule = [
         (1, h, w) for _, h, w in dynamic_resolution_h_w[template][a.pn]["scales"]
     ]
+    if case["method"] == "aredit":
+        from AREditModel import randomness_caching, aredit_editing
+
+        common = dict(infinity_model=model, vae=vae, text_tokenizer=tokenizer,
+                      text_encoder=encoder, scale_schedule=schedule, cfg_list=3.0,
+                      tau_list=0.5, cfg_insertion_layer=[0])
+        noise, probabilities = randomness_caching(source_img=tensor.unsqueeze(0).cuda(),
+                                                   source_prompt=case["source_prompt"],
+                                                   tgt_h=1024, tgt_w=1024, **common)
+        image = aredit_editing(target_prompt=case["target_prompt"], Rqueue=noise,
+                               Pqueue=probabilities, gamma=3, tau_mask=0.2,
+                               g_seed=seed, top_k=900, top_p=0.97, **common)
+        return Image.fromarray(image.flip(-1).cpu().numpy())
+    if case["method"] == "savaredit":
+        from sava_single import run
+
+        return run(weights, model, vae, encoder, tokenizer, schedule, tensor, case, seed)
     image = original.erec_one_img(
         1024,
         model,

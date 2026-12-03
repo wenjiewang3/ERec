@@ -27,6 +27,15 @@ def edit(weights, tensor, case, seed):
     mixed = model.vae_proxy[0].img_to_idxBl_and_frest(source)
     tokens = mixed[:-1]
     with torch.autocast("cuda", dtype=torch.float16):
+        if case["method"] == "varin":
+            from varin import varin_inversion, varin_edit
+
+            _, sm, sp, sc = encode([case["source_prompt"]])
+            _, tm, tp, tc = encode([case["target_prompt"]])
+            noises = varin_inversion(model, 1, tokens, sc, sp, sm, tau=18, cfg=4.5)
+            image = varin_edit(model, 1, tc, noises, tokens, tp, tm, start_scale=6,
+                               cfg=4.5, tau=18, g_seed=seed)
+            return ToPILImage()(image[0].float().clamp(0, 1).cpu())
         _, mask, pos, ctx = encode([case["source_prompt"], case["target_prompt"]])
         image, _ = model.autoregressive_infer_cfg_erec_quantile(
             B=2,
