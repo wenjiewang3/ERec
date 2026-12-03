@@ -4,6 +4,27 @@ This repository contains the official code for **Reconstruction-Guided Sampling 
 
 Single-image inference for reconstruction-guided editing with **EditAR, VAREdit, Infinity, HART, and Switti**. Each named directory contains the ERec-specific code and the model files it modifies. The remaining architecture and CUDA dependencies come from the corresponding public backbone. Each run writes one RGB PNG.
 
+## Single-image inference
+
+First [prepare one backbone](#prepare-a-backbone) and download its checkpoints. Activate its CUDA environment and run the matching example from the ERec repository root. Replace `source.png` with the path to your image. Both examples save the edited image to `edited.png`.
+
+**EditAR and VAREdit** take an editing instruction. For EditAR:
+
+```sh
+python edit.py EditAR --repo backbones/EditAR --weights weights/EditAR \
+  --image source.png --instruction "Change the bicycle from black to red." --output edited.png
+```
+
+**Infinity, HART and Switti** take captions describing the source and desired output. For Infinity:
+
+```sh
+python edit.py Infinity --repo backbones/Infinity --weights weights/Infinity \
+  --image source.png --source-prompt "a black bicycle against a wall" \
+  --target-prompt "a red bicycle against a wall" --output edited.png
+```
+
+For another backbone in the same group, change the method name and point `--repo` and `--weights` to its prepared checkout and checkpoint directory.
+
 ## Prepare a backbone
 
 Use a fresh checkout and install its official inference environment, including its CUDA extensions. Use Python 3.10 or later and a CUDA GPU supporting the selected backbone's precision. Install the overlay into that checkout. Keep Infinity and VAREdit in separate checkouts because both use the Python package name `infinity`.
@@ -14,9 +35,6 @@ From the repository root, for example:
 git clone https://github.com/FoundationVision/Infinity.git backbones/Infinity
 # Follow the Infinity installation instructions in this checkout.
 cp -R Infinity/. backbones/Infinity/
-python edit.py Infinity --repo backbones/Infinity --weights weights/Infinity \
-  --image source.png --source-prompt "a black bicycle against a wall" \
-  --target-prompt "a red bicycle against a wall" --output edited.png
 ```
 
 For any other method, copy its named directory into its own fresh checkout in the same way. Always invoke the repository's top-level `edit.py` from the appropriate backbone environment. `--weights` points to the parent directory of the files listed below. Hugging Face model directories include their configuration, tokenizer files where applicable, and weights.
@@ -50,15 +68,6 @@ Use the destination names in the table above. For encoder and Hugging Face model
 - **Infinity** — [2B transformer](https://huggingface.co/FoundationVision/infinity/blob/main/infinity_2b_reg.pth), [32-bit regularized VAE](https://huggingface.co/FoundationVision/Infinity/blob/main/infinity_vae_d32reg.pth), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl).
 - **HART** — [generator, EMA and tokenizer](https://huggingface.co/mit-han-lab/hart-0.7b-1024px), [text encoder](https://huggingface.co/mit-han-lab/Qwen2-VL-1.5B-Instruct).
 - **Switti** — [generator](https://huggingface.co/yresearch/Switti), [VAE](https://huggingface.co/yresearch/VQVAE-Switti), [CLIP-L](https://huggingface.co/openai/clip-vit-large-patch14), [CLIP-bigG](https://huggingface.co/laion/CLIP-ViT-bigG-14-laion2B-39B-b160k).
-
-## Run EditAR
-
-**Instruction-based editors** take the source image and an editing instruction. For example, after preparing EditAR:
-
-```sh
-python edit.py EditAR --repo backbones/EditAR --weights weights/EditAR \
-  --image source.png --instruction "Change the bicycle from black to red." --output edited.png
-```
 
 ## Where to read the algorithm
 
