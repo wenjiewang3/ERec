@@ -4,18 +4,18 @@ This repository contains the official code for **Reconstruction-Guided Sampling 
 
 Single-image inference for reconstruction-guided editing with **EditAR, VAREdit, Infinity, HART, and Switti**. Each named directory contains the ERec-specific code and the model files it modifies. The remaining architecture and CUDA dependencies come from the corresponding public backbone. Each run writes one RGB PNG.
 
-## Single-image inference
+## Single-image inference with ERec
 
-First [prepare one backbone](#prepare-a-backbone) and download its checkpoints. Activate its CUDA environment and run the matching example from the ERec repository root. Replace `source.png` with the path to your image. Both examples save the edited image to `edited.png`.
+To add ERec, [copy the ERec adapter and modified model files into the selected backbone checkout](#prepare-a-backbone) and download its checkpoints. The top-level `edit.py` always runs ERec: its first argument selects the backbone, and `--repo` points to the checkout containing the installed adapter. Activate its CUDA environment and run the matching example from the ERec repository root. Replace `source.png` with the path to your image. Both examples save the edited image to `edited.png`.
 
-**EditAR and VAREdit** take an editing instruction. For EditAR:
+**EditAR and VAREdit** take an editing instruction. Run **EditAR + ERec**:
 
 ```sh
 python edit.py EditAR --repo backbones/EditAR --weights weights/EditAR \
   --image source.png --instruction "Change the bicycle from black to red." --output edited.png
 ```
 
-**Infinity, HART and Switti** take captions describing the source and desired output. For Infinity:
+**Infinity, HART and Switti** take captions describing the source and desired output. Run **Infinity + ERec**:
 
 ```sh
 python edit.py Infinity --repo backbones/Infinity --weights weights/Infinity \
@@ -29,11 +29,12 @@ For another backbone in the same group, change the method name and point `--repo
 
 Use a fresh checkout and install its official inference environment, including its CUDA extensions. Use Python 3.10 or later and a CUDA GPU supporting the selected backbone's precision. Install the overlay into that checkout. Keep Infinity and VAREdit in separate checkouts because both use the Python package name `infinity`.
 
-From the repository root, for example:
+For example, install ERec into Infinity from the ERec repository root:
 
 ```sh
 git clone https://github.com/FoundationVision/Infinity.git backbones/Infinity
 # Follow the Infinity installation instructions in this checkout.
+# Add the ERec adapter and modified Infinity files.
 cp -R Infinity/. backbones/Infinity/
 ```
 
