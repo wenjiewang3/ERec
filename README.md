@@ -4,9 +4,58 @@ This repository contains the official code for **Reconstruction-Guided Sampling 
 
 Single-image inference for reconstruction-guided editing with **EditAR, VAREdit, Infinity, HART, and Switti**. Each named directory contains the ERec-specific code and the model files it modifies. The remaining architecture and CUDA dependencies come from the corresponding public backbone. Each run writes one RGB PNG.
 
-## Single-image inference
+## 1. Choose a backbone and download its checkpoints
 
-[Prepare the backbone](#prepare-a-backbone), download its weights, and activate its CUDA environment. Run the command for that backbone from this repository root. The positional argument selects the backbone and `--method` selects the editing algorithm. Existing commands that omit `--method` run ERec.
+Choose one row and place its files under `weights/<backbone>/` in the ERec repository. Keep the configuration, tokenizer files and shards together for each model snapshot.
+
+| Backbone | Upstream code / installation | Contents of its weights directory |
+|---|---|---|
+| EditAR | [EditAR project](https://jitengmu.github.io/EditAR/) | `editar_release.pt`, `vq_ds16_t2i.pt`, `flan-t5-xl/` |
+| VAREdit | [HiDream-ai/VAREdit](https://github.com/HiDream-ai/VAREdit) | `8B-512.pth`, `infinity_vae_d56_f8_14_patchify.pth`, `flan-t5-xl/` |
+| Infinity | [FoundationVision/Infinity](https://github.com/FoundationVision/Infinity) | `infinity_2b_reg.pth`, `infinity_vae_d32reg.pth`, `flan-t5-xl/` |
+| HART | [mit-han-lab/hart](https://github.com/mit-han-lab/hart) | Official `hart-0.7b-1024px/` directory with sibling `llm/` and `tokenizer/`, including `llm/ema_model.bin`; `Qwen2-VL-1.5B-Instruct/` |
+| Switti | [Switti project](https://yandex-research.github.io/switti/) | Local snapshots named `switti/` (yresearch/Switti), `vae/` (yresearch/VQVAE-Switti), `clip/` (openai/clip-vit-large-patch14), and `bigg/` (laion/CLIP-ViT-bigG-14-laion2B-39B-b160k) |
+
+### Checkpoint downloads
+
+- **EditAR** — [editing checkpoint](https://huggingface.co/datasets/JitengMu/CVPR2025_EditAR_release), [VQ checkpoint](https://huggingface.co/peizesun/llamagen_t2i/resolve/main/vq_ds16_t2i.pt), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl).
+- **VAREdit** — [VAREdit transformer and patchified VAE](https://huggingface.co/HiDream-ai/VAREdit), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl). Select the 8B **512** checkpoint.
+- **Infinity** — [2B transformer](https://huggingface.co/FoundationVision/infinity/blob/main/infinity_2b_reg.pth), [32-bit regularized VAE](https://huggingface.co/FoundationVision/Infinity/blob/main/infinity_vae_d32reg.pth), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl).
+- **HART** — [generator, EMA and tokenizer](https://huggingface.co/mit-han-lab/hart-0.7b-1024px), [text encoder](https://huggingface.co/mit-han-lab/Qwen2-VL-1.5B-Instruct).
+- **Switti** — [generator](https://huggingface.co/yresearch/Switti), [VAE](https://huggingface.co/yresearch/VQVAE-Switti), [CLIP-L](https://huggingface.co/openai/clip-vit-large-patch14), [CLIP-bigG](https://huggingface.co/laion/CLIP-ViT-bigG-14-laion2B-39B-b160k).
+
+For the SAVAREdit comparison on Infinity, also download [CLIP ViT-L/14](https://huggingface.co/openai/clip-vit-large-patch14) to `weights/Infinity/clip-vit-large-patch14/`.
+
+## 2. Install the backbone environment and ERec adapter
+
+Clone the upstream project from step 1 into `backbones/<backbone>/`. For example, from the ERec repository root:
+
+```sh
+git clone https://github.com/FoundationVision/Infinity.git backbones/Infinity
+```
+
+Create and activate a separate Linux/CUDA environment for the selected backbone. Follow its upstream installation instructions from the cloned directory, including any CUDA extensions. Infinity and VAREdit each provide a Python package named `infinity` and require separate checkouts and environments.
+
+| Backbone | Environment and installation, from the backbone checkout |
+|---|---|
+| EditAR | Python 3.10, PyTorch 2.2.1, CUDA 12.1 toolchain. In the activated environment install CUDA NVCC 12.1 and run `python -m pip install -r requirements.txt` as in upstream `install.sh`. |
+| VAREdit | Use Python 3.10 with a CUDA-enabled PyTorch build. Run `python -m pip install -r requirements.txt`, then install `flash_attn` built for that PyTorch/CUDA combination. |
+| Infinity | Install CUDA-enabled PyTorch and `python -m pip install -r requirements.txt`. Upstream documents PyTorch 2.5.1+ for FlexAttention. This adapter sets `use_flex_attn=0`; the included attention module still imports `flash_attn`. |
+| HART | Python 3.10. Install the NVIDIA CUDA toolkit, run `python -m pip install -e .`, then run `python setup.py install` from `hart/kernels/` in the same environment. |
+| Switti | Python 3.11, PyTorch 2.4.1, torchvision 0.19.1, torchaudio 2.4.1 and pytorch-cuda 12.4. Install the checkout's `requirements.txt`. NVIDIA Apex is optional. |
+
+For SAVAREdit, also run `python -m pip install scikit-image` in the Infinity environment.
+
+Return to the ERec repository root and copy the adapter and modified model files into the checkout. Replace `Infinity` with your selected backbone name:
+
+```sh
+backbone=Infinity
+cp -R "$backbone/." "backbones/$backbone/"
+```
+
+## 3. Run ERec on one image
+
+Run from the ERec repository root in the environment prepared in step 2. The positional argument selects the backbone. The `--method erec` switch selects ERec and is the default when omitted.
 
 Set the input image and the text for your edit:
 
@@ -17,7 +66,7 @@ source="a black bicycle against a wall"
 target="a red bicycle against a wall"
 ```
 
-### ERec
+Run the command for your selected backbone:
 
 ```sh
 python edit.py EditAR --method erec --repo backbones/EditAR --weights weights/EditAR --image "$image" --instruction "$instruction" --output outputs/editar-erec.png
@@ -27,9 +76,11 @@ python edit.py HART --method erec --repo backbones/HART --weights weights/HART -
 python edit.py Switti --method erec --repo backbones/Switti --weights weights/Switti --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/switti-erec.png
 ```
 
-### Comparison baselines
+## 4. Compare with a baseline
 
-EditAR and VAREdit run their native editing algorithms through our single-image adapters. AREdit and SAVAREdit use our implementations on Infinity; VARIN uses our implementation on HART. The AREdit command runs the core token-reuse method. For SAVAREdit, install `scikit-image` and place the [CLIP ViT-L/14 snapshot](https://huggingface.co/openai/clip-vit-large-patch14) in `weights/Infinity/clip-vit-large-patch14/` for the per-image optimization reward.
+Keep the image, text inputs, backbone checkout and weights from step 3. Run the matching baseline command below. Each command writes a separate PNG to `outputs/` so you can compare it with the ERec result.
+
+EditAR and VAREdit run their native editing algorithms through our single-image adapters. AREdit and SAVAREdit use our implementations on Infinity; VARIN uses our implementation on HART. The AREdit command runs the core token-reuse method.
 
 ```sh
 python edit.py EditAR --method editar --repo backbones/EditAR --weights weights/EditAR --image "$image" --instruction "$instruction" --output outputs/editar-editar.png
@@ -38,51 +89,6 @@ python edit.py Infinity --method aredit --repo backbones/Infinity --weights weig
 python edit.py Infinity --method savaredit --repo backbones/Infinity --weights weights/Infinity --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/infinity-savaredit.png
 python edit.py HART --method varin --repo backbones/HART --weights weights/HART --image "$image" --source-prompt "$source" --target-prompt "$target" --output outputs/hart-varin.png
 ```
-
-## Prepare a backbone
-
-Use a fresh checkout and install its official inference environment, including its CUDA extensions. Use Python 3.10 or later and a CUDA GPU supporting the selected backbone's precision. Install the overlay into that checkout. Keep Infinity and VAREdit in separate checkouts because both use the Python package name `infinity`.
-
-For example, install ERec into Infinity from the ERec repository root:
-
-```sh
-git clone https://github.com/FoundationVision/Infinity.git backbones/Infinity
-# Follow the Infinity installation instructions in this checkout.
-# Add the ERec adapter and modified Infinity files.
-cp -R Infinity/. backbones/Infinity/
-```
-
-For any other method, copy its named directory into its own fresh checkout in the same way. Always invoke the repository's top-level `edit.py` from the appropriate backbone environment. `--weights` points to the parent directory of the files listed below. Hugging Face model directories include their configuration, tokenizer files where applicable, and weights.
-
-| Method | Upstream code / installation | Contents of its weights directory |
-|---|---|---|
-| EditAR | [EditAR project](https://jitengmu.github.io/EditAR/) | `editar_release.pt`, `vq_ds16_t2i.pt`, `flan-t5-xl/` |
-| VAREdit | [HiDream-ai/VAREdit](https://github.com/HiDream-ai/VAREdit) | `8B-512.pth`, `infinity_vae_d56_f8_14_patchify.pth`, `flan-t5-xl/` |
-| Infinity | [FoundationVision/Infinity](https://github.com/FoundationVision/Infinity) | `infinity_2b_reg.pth`, `infinity_vae_d32reg.pth`, `flan-t5-xl/` |
-| HART | [mit-han-lab/hart](https://github.com/mit-han-lab/hart) | Official `hart-0.7b-1024px/` directory with sibling `llm/` and `tokenizer/`, including `llm/ema_model.bin`; `Qwen2-VL-1.5B-Instruct/` |
-| Switti | [Switti project](https://yandex-research.github.io/switti/) | Local snapshots named `switti/` (yresearch/Switti), `vae/` (yresearch/VQVAE-Switti), `clip/` (openai/clip-vit-large-patch14), and `bigg/` (laion/CLIP-ViT-bigG-14-laion2B-39B-b160k) |
-
-### Environment by backbone
-
-Prepare a separate Linux/CUDA environment for each checkout. The versions below come from the upstream setup instructions and are starting points for this overlay. A clean GPU installation of each combination has yet to be tested with this archive.
-
-| Backbone | Environment and installation, from the backbone checkout |
-|---|---|
-| EditAR | Python 3.10, PyTorch 2.2.1, CUDA 12.1 toolchain. In the activated environment install CUDA NVCC 12.1 and run `python -m pip install -r requirements.txt` as in upstream `install.sh`. |
-| VAREdit | Use Python 3.10 with a CUDA-enabled PyTorch build. Run `python -m pip install -r requirements.txt`, then install `flash_attn` built for that PyTorch/CUDA combination. |
-| Infinity | Install CUDA-enabled PyTorch and `python -m pip install -r requirements.txt`. Upstream documents PyTorch 2.5.1+ for FlexAttention. This adapter sets `use_flex_attn=0`; the included attention module still imports `flash_attn`. |
-| HART | Python 3.10. Install the NVIDIA CUDA toolkit, run `python -m pip install -e .`, then run `python setup.py install` from `hart/kernels/` in the same environment. |
-| Switti | Python 3.11, PyTorch 2.4.1, torchvision 0.19.1, torchaudio 2.4.1 and pytorch-cuda 12.4. Install the checkout's `requirements.txt`. NVIDIA Apex is optional. |
-
-### Checkpoint sources
-
-Use the destination names in the table above. For encoder and Hugging Face model directories, retain the full snapshot layout, including config files, shards and tokenizer assets. The command-line argument points at the method-specific parent, e.g. `--weights weights/EditAR`.
-
-- **EditAR** — [editing checkpoint](https://huggingface.co/datasets/JitengMu/CVPR2025_EditAR_release), [VQ checkpoint](https://huggingface.co/peizesun/llamagen_t2i/resolve/main/vq_ds16_t2i.pt), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl).
-- **VAREdit** — [VAREdit transformer and patchified VAE](https://huggingface.co/HiDream-ai/VAREdit), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl). Select the 8B **512** checkpoint.
-- **Infinity** — [2B transformer](https://huggingface.co/FoundationVision/infinity/blob/main/infinity_2b_reg.pth), [32-bit regularized VAE](https://huggingface.co/FoundationVision/Infinity/blob/main/infinity_vae_d32reg.pth), [FLAN-T5-XL](https://huggingface.co/google/flan-t5-xl).
-- **HART** — [generator, EMA and tokenizer](https://huggingface.co/mit-han-lab/hart-0.7b-1024px), [text encoder](https://huggingface.co/mit-han-lab/Qwen2-VL-1.5B-Instruct).
-- **Switti** — [generator](https://huggingface.co/yresearch/Switti), [VAE](https://huggingface.co/yresearch/VQVAE-Switti), [CLIP-L](https://huggingface.co/openai/clip-vit-large-patch14), [CLIP-bigG](https://huggingface.co/laion/CLIP-ViT-bigG-14-laion2B-39B-b160k).
 
 ## Where to read the algorithm
 
